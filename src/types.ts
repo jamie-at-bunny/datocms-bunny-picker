@@ -28,13 +28,13 @@ export type StorageRegionOption = {
 
 export const STORAGE_REGION_OPTIONS: StorageRegionOption[] = [
 	{ label: "Frankfurt, DE", value: "de", prefix: "", s3Available: true },
-	{ label: "London, UK", value: "uk", prefix: "uk", s3Available: false },
+	{ label: "London, UK", value: "uk", prefix: "uk", s3Available: true },
 	{ label: "New York, US", value: "ny", prefix: "ny", s3Available: true },
-	{ label: "Los Angeles, US", value: "la", prefix: "la", s3Available: false },
+	{ label: "Los Angeles, US", value: "la", prefix: "la", s3Available: true },
 	{ label: "Singapore, SG", value: "sg", prefix: "sg", s3Available: true },
-	{ label: "Stockholm, SE", value: "se", prefix: "se", s3Available: false },
+	{ label: "Stockholm, SE", value: "se", prefix: "se", s3Available: true },
 	{ label: "São Paulo, BR", value: "br", prefix: "br", s3Available: false },
-	{ label: "Johannesburg, ZA", value: "jh", prefix: "jh", s3Available: false },
+	{ label: "Johannesburg, ZA", value: "jh", prefix: "jh", s3Available: true },
 	{ label: "Sydney, AU", value: "syd", prefix: "syd", s3Available: false },
 ];
 
