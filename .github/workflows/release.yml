@@ -8,33 +8,63 @@ on:
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
 permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
+  contents: read
 
 jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
+    permissions:
+      # Commits the release PR's branch, and pushes the release tags and GitHub releases, through the API.
+      contents: write
+      # Opens and updates the release PR.
+      pull-requests: write
+      # Authenticates to npm as a trusted publisher and signs the provenance attestation.
+      id-token: write
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
+      # changesets/action pushes through the GitHub API with its own token, so the checkout doesn't need to keep one.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "20"
+          persist-credentials: false
+
+      # No dependency cache: this job builds what gets published.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
           registry-url: "https://registry.npmjs.org"
 
       - run: npm ci
 
+      # Build here so the next step only publishes.
       - run: npm run build
 
       - name: Create Release Pull Request or Publish
-        uses: changesets/action@v1
+        id: changesets
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
-          version: npm run version
-          publish: npm run release
-          title: "Release"
-          commit: "chore: release"
+          version-script: npm run version
+          publish-script: npm run release
+          pr-title: "Release"
+          commit-message: "chore: release"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: true
+
+      - name: Verify npm provenance
+        if: steps.changesets.outputs.published == 'true'
+        env:
+          PUBLISHED: ${{ steps.changesets.outputs.published-packages }}
+        run: |
+          for spec in $(echo "$PUBLISHED" | jq -r '.[] | "\(.name)@\(.version)"'); do
+            for attempt in 1 2 3 4 5 6; do
+              provenance=$(npm view "$spec" dist.attestations.provenance.predicateType 2>/dev/null || true)
+              [ -n "$provenance" ] && break
+              sleep 10
+            done
+            if [ -z "$provenance" ]; then
+              echo "::error::$spec was published without npm provenance"
+              exit 1
+            fi
+            echo "$spec has provenance: $provenance"
+          done
