@@ -94,7 +94,7 @@ export default function ConfigScreen({ ctx }: Props) {
 						id="storageApiKey"
 						name="storageApiKey"
 						label="Storage API Key"
-						hint="Found in your storage zone's FTP & API Access settings"
+						hint="Found in your storage zone's FTP & API Access settings. Use a zone dedicated to this plugin, and the read-only password if editors don't need to upload."
 						required
 						value={values.storageApiKey}
 						error={errors.storageApiKey}

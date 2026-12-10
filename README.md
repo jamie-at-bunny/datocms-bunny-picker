@@ -26,7 +26,7 @@ After installing the plugin, configure:
 | Setting           | Description                                                 |
 | ----------------- | ----------------------------------------------------------- |
 | Storage Zone Name | The name of your bunny.net Storage Zone                     |
-| Storage API Key   | The API key from the Storage Zone FTP & API Access settings |
+| Storage API Key   | A password from the Storage Zone FTP & API Access settings  |
 | CDN Hostname      | Your Pull Zone hostname, for example `my-zone.b-cdn.net`    |
 | Storage Region    | The region where your Storage Zone is hosted                |
 
@@ -112,9 +112,17 @@ Common parameters:
 
 See the [bunny Optimizer docs](https://docs.bunny.net/optimizer/quickstart) for the full list of options. Optimizer must be enabled on your Pull Zone for these parameters to take effect.
 
+## Choosing a Storage Zone and API key
+
+The Storage API key is saved in the plugin settings and used from the editor's browser to list and upload files. Anyone who can open the picker can use it, so set the plugin up with that in mind:
+
+- **Use a Storage Zone just for this plugin.** A Storage Zone password covers the whole zone, so keep DatoCMS assets in their own zone, separate from anything editors shouldn't reach.
+- **Use the read-only password if editors only pick files.** Browsing and selecting work with the read-only password from FTP & API Access. Uploading from the picker needs the full password.
+- **Don't reuse the key elsewhere.** If you need to rotate it, reset the password in the bunny.net dashboard and update the plugin settings.
+- **Leave "Use custom storage host suffix" off** unless bunny.net support asks you to change it. The Storage API key is sent to the host shown under Storage Region.
+
 ## Notes
 
-- The Storage API key is used by the plugin inside DatoCMS to list and upload files.
 - Editors with access to fields using this plugin can browse and upload to the configured Storage Zone.
 - Image thumbnails use bunny.net image query parameters for smaller previews when supported by the Pull Zone.
 
