@@ -1,5 +1,11 @@
 # @bunny.net/datocms-plugin
 
+## 0.2.1
+
+### Patch Changes
+
+- d63625d: Remove the unused `currentUserAccessToken` permission, and add guidance on choosing a Storage Zone and API key for the plugin.
+
 ## 0.2.0
 
 ### Minor Changes
