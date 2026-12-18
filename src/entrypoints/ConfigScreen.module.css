@@ -1,0 +1,4 @@
+/* The Advanced section, before Save: the space of a field after it. */
+.lastSection {
+	margin-bottom: var(--form-field-gap);
+}

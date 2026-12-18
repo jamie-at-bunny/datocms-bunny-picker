@@ -1,3 +1,6 @@
+/** The id of the picker modal (`renderModal`). */
+export const PICKER_MODAL_ID = "bunnyPicker";
+
 export type PluginParams = {
 	storageZoneName: string;
 	storageApiKey: string;
@@ -165,12 +168,6 @@ export function isMediaFile(filename: string): boolean {
 	return getExtension(filename) in ALL_MEDIA;
 }
 
-export function formatFileSize(bytes: number): string {
-	if (bytes < 1024) return `${bytes} B`;
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export function normalizeStorageHostSuffix(suffix: string | undefined): string {
 	const trimmed = (suffix ?? "")
 		.trim()
@@ -197,26 +194,20 @@ export function buildCdnUrl(cdnHostname: string, path: string): string {
 	return `https://${cdnHostname}/${path.replace(/^\//, "")}`;
 }
 
-export type ThumbnailOptions = {
-	width: number;
-	height: number;
-	quality: number;
-};
-
-export function buildThumbnailUrl(
-	cdnHostname: string,
-	path: string,
-	{ width, height, quality }: ThumbnailOptions,
-): string {
+/**
+ * A smaller copy of an image for previews. bunny Optimizer resizes it when the
+ * Pull Zone has it enabled; otherwise the query is ignored and the original
+ * loads. Only the width is given, so the image keeps its aspect ratio.
+ */
+export function buildThumbnailUrl(cdnHostname: string, path: string, width: number): string {
 	const cdnUrl = buildCdnUrl(cdnHostname, path);
 
 	try {
 		const url = new URL(cdnUrl);
 		url.searchParams.set("width", String(width));
-		url.searchParams.set("height", String(height));
-		url.searchParams.set("quality", String(quality));
+		url.searchParams.set("quality", "75");
 		return url.toString();
 	} catch {
-		return `${cdnUrl}?width=${width}&height=${height}&quality=${quality}`;
+		return `${cdnUrl}?width=${width}&quality=75`;
 	}
 }

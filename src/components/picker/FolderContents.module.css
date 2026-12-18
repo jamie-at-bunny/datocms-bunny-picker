@@ -1,0 +1,38 @@
+/* Placement only: the kit draws the cards and the table. */
+
+/* Cards about as wide as the Media Area's. */
+.grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	gap: var(--spacing-l);
+}
+
+/* The media of a card: a box as high as an asset preview in the Media Area,
+   so every card of a row has the same. The card's top corners round it. */
+.media,
+.folderMedia {
+	width: 100%;
+	height: 180px;
+	border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+
+/* A folder: its icon, large, on the muted swatch of a file without a preview. */
+.folderMedia {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 48px;
+	color: var(--color--ink-subtle);
+	background-color: var(--color--surface-muted);
+}
+
+/* A folder in a row: its icon on the swatch of the row's image slot. */
+.folderSwatch {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	color: var(--color--ink-subtle);
+	background-color: var(--color--surface-muted);
+}

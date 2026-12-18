@@ -1,349 +1,208 @@
 import type { RenderFieldExtensionCtx } from "datocms-plugin-sdk";
-import { Button, Canvas } from "datocms-react-ui";
+import Callout from "datocms-react-ui/Callout";
+import Canvas from "datocms-react-ui/Canvas";
+import CardList from "datocms-react-ui/CardList";
+import {
+	DragHandle,
+	reorder,
+	type SortableDropResult,
+	SortableItem,
+	SortableList,
+} from "datocms-react-ui/dnd";
+import EmptySlot from "datocms-react-ui/EmptySlot";
+import EntityRow from "datocms-react-ui/EntityRow";
+import Link from "datocms-react-ui/Link";
 import get from "lodash-es/get";
+import AssetMenu from "../components/AssetMenu";
+import AssetPreview from "../components/AssetPreview";
+import { assetDetails, pluginSettingsPath } from "../lib/fieldValue";
 import type { BunnyAsset, BunnyPickerResult, PluginParams, SelectionMode } from "../types";
 import {
 	buildCdnUrl,
-	buildThumbnailUrl,
-	formatFileSize,
 	hasRequiredPluginParams,
-	isImageFile,
+	PICKER_MODAL_ID,
 	parseStoredMultipleAssets,
 	parseStoredSingleAsset,
 } from "../types";
 import s from "./BunnyFieldExtension.module.css";
-import SmoothThumbnail from "./SmoothThumbnail";
 
 type Props = {
 	ctx: RenderFieldExtensionCtx;
 	selectionMode: SelectionMode;
 };
 
+/** The assets in the field, as a list for both editors. */
+function assetsOf(ctx: RenderFieldExtensionCtx, selectionMode: SelectionMode): BunnyAsset[] {
+	const rawValue = get(ctx.formValues, ctx.fieldPath);
+	if (selectionMode === "multiple") return parseStoredMultipleAssets(rawValue);
+	const asset = parseStoredSingleAsset(rawValue);
+	return asset ? [asset] : [];
+}
+
+/**
+ * The bunny.net Asset and bunny.net Assets editors: the chosen files in one
+ * card, each with its preview, its name (a link to the file) and its size, and
+ * a ⋮ with the changes. A multiple field adds files from the card's footer and
+ * reorders them by drag and drop, or with Move up and Move down. While the
+ * field is empty, an empty slot opens the picker.
+ */
 export default function BunnyFieldExtension({ ctx, selectionMode }: Props) {
 	const params = ctx.plugin.attributes.parameters as Partial<PluginParams>;
-	const pluginConfig = hasRequiredPluginParams(params) ? params : null;
-	const isConfigured = Boolean(pluginConfig);
-	const cdnHostname = pluginConfig?.cdnHostname || "";
-	const rawValue = get(ctx.formValues, ctx.fieldPath);
-	const singleAsset = parseStoredSingleAsset(rawValue);
-	const multipleAssets = parseStoredMultipleAssets(rawValue);
-	const selectedAssets =
-		selectionMode === "multiple" ? multipleAssets : singleAsset ? [singleAsset] : [];
+	const multiple = selectionMode === "multiple";
+	const readOnly = ctx.disabled;
 
-	ctx.startAutoResizer();
+	if (!hasRequiredPluginParams(params)) {
+		return (
+			<Canvas ctx={ctx}>
+				<NotConfigured ctx={ctx} />
+			</Canvas>
+		);
+	}
+
+	const { cdnHostname } = params;
+	const assets = assetsOf(ctx, selectionMode);
+
+	const save = async (next: BunnyAsset[]) => {
+		const value = multiple ? next : next[0];
+		await ctx.setFieldValue(ctx.fieldPath, next.length > 0 ? JSON.stringify(value) : null);
+	};
 
 	const openPicker = async () => {
 		const result = (await ctx.openModal({
-			id: "bunnyPicker",
-			title: "Select from bunny.net",
+			id: PICKER_MODAL_ID,
+			title: multiple ? "Choose bunny.net assets" : "Choose a bunny.net asset",
 			width: "xl",
-			parameters: {
-				selectionMode,
-				selectedAssets: selectionMode === "multiple" ? selectedAssets : undefined,
-			},
+			parameters: { selectionMode, selectedAssets: assets },
 		})) as BunnyPickerResult;
-
 		if (!result) return;
-
-		if (selectionMode === "multiple") {
-			if (Array.isArray(result)) {
-				await ctx.setFieldValue(ctx.fieldPath, JSON.stringify(result));
-			}
-			return;
-		}
-
-		if (!Array.isArray(result)) {
-			await ctx.setFieldValue(ctx.fieldPath, JSON.stringify(result));
-		}
+		await save(Array.isArray(result) ? result : [result]);
 	};
 
-	const clearAsset = async () => {
-		await ctx.setFieldValue(ctx.fieldPath, null);
+	const remove = (index: number) => save(assets.filter((_, position) => position !== index));
+	const move = (from: number, to: number) => {
+		const next = [...assets];
+		const [asset] = next.splice(from, 1);
+		next.splice(to, 0, asset);
+		return save(next);
 	};
 
-	const removeAsset = async (assetPath: string) => {
-		if (selectionMode !== "multiple") return;
-
-		const nextAssets = selectedAssets.filter((asset) => asset.path !== assetPath);
-
-		await ctx.setFieldValue(
-			ctx.fieldPath,
-			nextAssets.length > 0 ? JSON.stringify(nextAssets) : null,
-		);
+	const reorderable = multiple && !readOnly && assets.length > 1;
+	const browse = {
+		label: multiple ? "Add assets" : "Choose asset",
+		onClick: openPicker,
 	};
-
-	if (!isConfigured) {
-		return (
-			<Canvas ctx={ctx}>
-				<div className={s.assetBox}>
-					<div className={s.emptyIcon}>
-						<FileIcon />
-					</div>
-					<div className={s.meta}>
-						<div className={s.filename}>bunny.net is not configured</div>
-						<div className={s.details}>
-							Add the storage zone, storage API key, CDN hostname, and region in the plugin
-							settings.
-						</div>
-					</div>
-				</div>
-			</Canvas>
-		);
-	}
-
-	if (selectionMode === "multiple") {
-		return (
-			<Canvas ctx={ctx}>
-				<MultipleAssetField
-					assets={selectedAssets}
-					cdnHostname={cdnHostname}
-					onOpenPicker={openPicker}
-					onClear={clearAsset}
-					onRemove={removeAsset}
-				/>
-			</Canvas>
-		);
-	}
 
 	return (
 		<Canvas ctx={ctx}>
-			<SingleAssetField
-				asset={singleAsset}
-				cdnHostname={cdnHostname}
-				onOpenPicker={openPicker}
-				onClear={clearAsset}
-			/>
+			{/* An editable multiple field keeps the gutter of the drag handles. */}
+			<div className={multiple && !readOnly ? s.gutter : undefined}>
+				{/* Always the same tree, so rows don't remount when reordering
+				    becomes available: the list is only disabled. */}
+				<SortableList
+					disabled={!reorderable}
+					onDrop={(result: SortableDropResult) => save(reorder(assets, result))}
+				>
+					<CardList
+						actionsVisibility={readOnly ? "always" : undefined}
+						add={multiple && !readOnly ? browse : undefined}
+						empty={
+							<EmptySlot
+								message={multiple ? "No assets selected" : "No asset selected"}
+								action={readOnly ? undefined : browse}
+							/>
+						}
+					>
+						{assets.map((asset, index) => (
+							<SortableItem
+								key={asset.path}
+								id={asset.path}
+								index={index}
+								disabled={!reorderable}
+								handle
+							>
+								{(sortable) => (
+									<CardList.Item
+										ref={sortable.ref}
+										className={s.item}
+										row={{
+											summary: (
+												<>
+													{reorderable && <DragHandle ref={sortable.handleRef} gutter="normal" />}
+													<AssetRow asset={asset} cdnHostname={cdnHostname} />
+													{sortable.dropIndicator}
+												</>
+											),
+											actions: (
+												<AssetMenu
+													filename={asset.filename}
+													url={buildCdnUrl(cdnHostname, asset.path)}
+													readOnly={readOnly}
+													onReplace={multiple ? undefined : openPicker}
+													onMoveUp={
+														reorderable && index > 0 ? () => move(index, index - 1) : undefined
+													}
+													onMoveDown={
+														reorderable && index < assets.length - 1
+															? () => move(index, index + 1)
+															: undefined
+													}
+													onRemove={() => remove(index)}
+												/>
+											),
+										}}
+									/>
+								)}
+							</SortableItem>
+						))}
+					</CardList>
+				</SortableList>
+			</div>
 		</Canvas>
 	);
 }
 
-type SingleAssetFieldProps = {
-	asset: BunnyAsset | null;
-	cdnHostname: string;
-	onOpenPicker: () => void;
-	onClear: () => void;
-};
-
-function SingleAssetField({ asset, cdnHostname, onOpenPicker, onClear }: SingleAssetFieldProps) {
-	if (!asset) {
-		return (
-			<div className={s.assetBox}>
-				<div className={s.emptyIcon}>
-					<FileIcon />
-				</div>
-				<div className={s.meta}>
-					<div className={s.filename}>No bunny.net asset selected</div>
-					<div className={s.details}>Choose a file from your configured storage zone.</div>
-				</div>
-				<div className={s.actions}>
-					<Button buttonType="primary" buttonSize="s" onClick={onOpenPicker}>
-						Choose asset
-					</Button>
-				</div>
-			</div>
-		);
-	}
-
-	const cdnUrl = buildCdnUrl(cdnHostname, asset.path);
-
+/** One file: its preview, its name (a link to the file, in a new tab) and its size. */
+function AssetRow({ asset, cdnHostname }: { asset: BunnyAsset; cdnHostname: string }) {
 	return (
-		<div className={s.assetBox}>
-			<a
-				className={s.thumbnailLink}
-				href={cdnUrl}
-				target="_blank"
-				rel="noreferrer"
-				title="Open asset"
-			>
-				<AssetThumbnail asset={asset} cdnHostname={cdnHostname} />
-			</a>
-			<div className={s.meta}>
+		<EntityRow
+			layout="row"
+			image={
+				<AssetPreview
+					cdnHostname={cdnHostname}
+					path={asset.path}
+					filename={asset.filename}
+					width={96}
+				/>
+			}
+			title={
 				<a
-					className={s.filenameLink}
-					href={cdnUrl}
+					href={buildCdnUrl(cdnHostname, asset.path)}
 					target="_blank"
-					rel="noreferrer"
-					title="Open asset"
+					rel="noopener noreferrer"
+					draggable={false}
 				>
 					{asset.filename}
 				</a>
-				<div className={s.details}>{getAssetDetails(asset)}</div>
-				<a className={s.pathLink} href={cdnUrl} target="_blank" rel="noreferrer" title="Open asset">
-					{cdnUrl}
-				</a>
-			</div>
-			<div className={s.actions}>
-				<Button buttonType="primary" buttonSize="s" onClick={onOpenPicker}>
-					Replace
-				</Button>
-				<Button buttonType="muted" buttonSize="s" onClick={onClear}>
-					Clear
-				</Button>
-			</div>
-		</div>
-	);
-}
-
-type MultipleAssetFieldProps = {
-	assets: BunnyAsset[];
-	cdnHostname: string;
-	onOpenPicker: () => void;
-	onClear: () => void;
-	onRemove: (assetPath: string) => void;
-};
-
-function MultipleAssetField({
-	assets,
-	cdnHostname,
-	onOpenPicker,
-	onClear,
-	onRemove,
-}: MultipleAssetFieldProps) {
-	if (assets.length === 0) {
-		return (
-			<div className={s.assetBox}>
-				<div className={s.emptyIcon}>
-					<FileIcon />
-				</div>
-				<div className={s.meta}>
-					<div className={s.filename}>No bunny.net assets selected</div>
-					<div className={s.details}>
-						Choose one or more files from your configured storage zone.
-					</div>
-				</div>
-				<div className={s.actions}>
-					<Button buttonType="primary" buttonSize="s" onClick={onOpenPicker}>
-						Choose assets
-					</Button>
-				</div>
-			</div>
-		);
-	}
-
-	return (
-		<div className={s.multiBox}>
-			<div className={s.multiHeader}>
-				<div className={s.meta}>
-					<div className={s.filename}>
-						{assets.length} bunny.net {assets.length === 1 ? "asset" : "assets"} selected
-					</div>
-					<div className={s.details}>Use Edit selection to add or remove files.</div>
-				</div>
-				<div className={s.actions}>
-					<Button buttonType="primary" buttonSize="s" onClick={onOpenPicker}>
-						Edit selection
-					</Button>
-					<Button buttonType="muted" buttonSize="s" onClick={onClear}>
-						Clear
-					</Button>
-				</div>
-			</div>
-			<div className={s.assetList}>
-				{assets.map((asset) => (
-					<MultipleAssetListItem
-						key={asset.path}
-						asset={asset}
-						cdnHostname={cdnHostname}
-						onRemove={onRemove}
-					/>
-				))}
-			</div>
-		</div>
-	);
-}
-
-type MultipleAssetListItemProps = {
-	asset: BunnyAsset;
-	cdnHostname: string;
-	onRemove: (assetPath: string) => void;
-};
-
-function MultipleAssetListItem({ asset, cdnHostname, onRemove }: MultipleAssetListItemProps) {
-	const cdnUrl = buildCdnUrl(cdnHostname, asset.path);
-
-	return (
-		<div className={s.assetListItem}>
-			<a
-				className={s.thumbnailLink}
-				href={cdnUrl}
-				target="_blank"
-				rel="noreferrer"
-				title="Open asset"
-			>
-				<AssetThumbnail asset={asset} cdnHostname={cdnHostname} />
-			</a>
-			<div className={s.meta}>
-				<a
-					className={s.filenameLink}
-					href={cdnUrl}
-					target="_blank"
-					rel="noreferrer"
-					title="Open asset"
-				>
-					{asset.filename}
-				</a>
-				<div className={s.details}>{getAssetDetails(asset)}</div>
-				<a className={s.pathLink} href={cdnUrl} target="_blank" rel="noreferrer" title="Open asset">
-					{cdnUrl}
-				</a>
-			</div>
-			<Button buttonType="muted" buttonSize="s" onClick={() => onRemove(asset.path)}>
-				Remove
-			</Button>
-		</div>
-	);
-}
-
-type AssetThumbnailProps = {
-	asset: BunnyAsset;
-	cdnHostname: string;
-};
-
-function AssetThumbnail({ asset, cdnHostname }: AssetThumbnailProps) {
-	if (isImageFile(asset.filename)) {
-		return (
-			<SmoothThumbnail
-				src={buildThumbnailUrl(cdnHostname, asset.path, {
-					width: 160,
-					height: 120,
-					quality: 75,
-				})}
-				alt={asset.filename}
-				frameClassName={s.previewImageFrame}
-				imageClassName={s.previewImage}
-				loadedClassName={s.previewImageLoaded}
-				errorClassName={s.previewImageError}
-				fallback={<FileIcon />}
-			/>
-		);
-	}
-
-	return (
-		<div className={s.previewFile}>
-			<FileIcon />
-		</div>
-	);
-}
-
-function getAssetDetails(asset: BunnyAsset): string {
-	return `${formatFileSize(asset.size)}${
-		asset.contentType !== "application/octet-stream" ? ` \u00B7 ${asset.contentType}` : ""
-	}`;
-}
-
-function FileIcon() {
-	return (
-		<svg
-			width="24"
-			height="24"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2"
-			aria-hidden="true"
+			}
 		>
-			<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-			<polyline points="14 2 14 8 20 8" />
-		</svg>
+			{assetDetails(asset)}
+		</EntityRow>
+	);
+}
+
+/** The plugin settings miss the storage zone: the way to them, or to an administrator. */
+function NotConfigured({ ctx }: { ctx: RenderFieldExtensionCtx }) {
+	if (ctx.currentRole.meta.final_permissions.can_edit_schema !== true) {
+		return (
+			<Callout tone="warning">
+				bunny.net isn't connected yet. Ask an administrator to set it up in the plugin settings.
+			</Callout>
+		);
+	}
+	return (
+		<Callout tone="warning">
+			bunny.net isn't connected yet.{" "}
+			<Link to={pluginSettingsPath(ctx)}>Open the plugin settings</Link> to add your storage zone.
+		</Callout>
 	);
 }

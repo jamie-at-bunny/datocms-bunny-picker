@@ -32,10 +32,10 @@
 		"check:fix": "biome check --write"
 	},
 	"dependencies": {
-		"@tanstack/react-virtual": "3.13.24",
-		"datocms-plugin-sdk": "2.1.1",
-		"datocms-react-ui": "2.1.4",
+		"datocms-plugin-sdk": "3.1.0",
+		"datocms-react-ui": "3.4.0",
 		"lodash-es": "4.18.1",
+		"lucide-react": "1.94.0",
 		"react": "18.3.1",
 		"react-dom": "18.3.1"
 	},
