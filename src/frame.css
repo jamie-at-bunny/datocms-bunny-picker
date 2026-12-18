@@ -1,0 +1,13 @@
+/*
+ * Imported right after "datocms-react-ui/styles.css", for every frame.
+ *
+ * The kit's styles.css gives html and body `height: 100%`. The SDK's
+ * auto-resizer measures the body, so with that rule a frame that sizes itself
+ * to its content (the config screen, the field editor) could grow but never
+ * shrink after a remove or a closed menu. The picker sets its own height, so
+ * it doesn't need it.
+ */
+html,
+body {
+	height: auto;
+}

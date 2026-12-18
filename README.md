@@ -4,13 +4,15 @@ Select files from a bunny.net Storage Zone inside DatoCMS and save the selected 
 
 ## Features
 
-- Browse bunny.net Storage folders from a DatoCMS field
-- Search files in the current folder
-- Upload files from the picker, including drag and drop
-- Select a single asset or multiple assets
-- Preview images and media files in the picker
+- Browse bunny.net Storage folders from a DatoCMS field, in a grid of previews or a sortable list
+- Filter the files of the current folder by name
+- Upload files from the picker, including drag and drop onto the folder
+- Choose one asset with a single click, or pick several and apply them together
+- Reorder multiple assets by dragging them or from their menu, and replace a single asset in place
+- Preview images from your Pull Zone, with a file type icon for everything else
 - Open selected assets in a new tab from the field
 - Supports localized JSON fields
+- Built with the DatoCMS plugin UI kit, so it follows the dashboard's light and dark themes
 
 ## Requirements
 
@@ -23,12 +25,13 @@ Select files from a bunny.net Storage Zone inside DatoCMS and save the selected 
 
 After installing the plugin, configure:
 
-| Setting           | Description                                                 |
-| ----------------- | ----------------------------------------------------------- |
-| Storage Zone Name | The name of your bunny.net Storage Zone                     |
-| Storage API Key   | A password from the Storage Zone FTP & API Access settings  |
-| CDN Hostname      | Your Pull Zone hostname, for example `my-zone.b-cdn.net`    |
-| Storage Region    | The region where your Storage Zone is hosted                |
+| Setting            | Description                                                         |
+| ------------------ | ------------------------------------------------------------------- |
+| Storage zone name  | The name of your bunny.net Storage Zone                             |
+| Storage API key    | A password from the Storage Zone FTP & API Access settings          |
+| CDN hostname       | Your Pull Zone hostname, for example `my-zone.b-cdn.net`            |
+| Storage region     | The region where your Storage Zone is hosted                        |
+| S3 storage zone    | Turn on if S3-compatible access is enabled for the zone             |
 
 Supported regions:
 
@@ -119,7 +122,7 @@ The Storage API key is saved in the plugin settings and used from the editor's b
 - **Use a Storage Zone just for this plugin.** A Storage Zone password covers the whole zone, so keep DatoCMS assets in their own zone, separate from anything editors shouldn't reach.
 - **Use the read-only password if editors only pick files.** Browsing and selecting work with the read-only password from FTP & API Access. Uploading from the picker needs the full password.
 - **Don't reuse the key elsewhere.** If you need to rotate it, reset the password in the bunny.net dashboard and update the plugin settings.
-- **Leave "Use custom storage host suffix" off** unless bunny.net support asks you to change it. The Storage API key is sent to the host shown under Storage Region.
+- **Leave "Use a custom storage host suffix" off** unless bunny.net support asks you to change it. The Storage API key is sent to the host shown under Storage Region.
 
 ## Notes
 

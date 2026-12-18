@@ -1,0 +1,37 @@
+/* The part of the footer that holds the staged selection: the free width,
+   down to a third of it. */
+.trayPart {
+	min-width: 33%;
+}
+
+/* The staged selection: chips that wrap, every one whole with its cross.
+   Past two rows of chips (30px each, the height of their micro cross and
+   border) the list scrolls; the block padding keeps the focus ring of the
+   crosses inside the scroll box. */
+.tray {
+	display: flex;
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	gap: var(--spacing-s);
+	min-width: 0;
+	max-height: calc(2 * 30px + 3 * var(--spacing-s));
+	padding: var(--spacing-s) 0;
+	margin: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.chip {
+	display: flex;
+	flex: none;
+	gap: var(--spacing-s);
+	align-items: center;
+	max-width: 16em;
+	padding-left: var(--spacing-s);
+	border: 1px solid var(--color--border);
+	border-radius: var(--radius-s);
+
+	> :first-child {
+		min-width: 0;
+	}
+}

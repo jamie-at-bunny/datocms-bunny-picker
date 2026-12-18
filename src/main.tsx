@@ -1,16 +1,17 @@
 import { connect } from "datocms-plugin-sdk";
 import "datocms-react-ui/styles.css";
-import BunnyFieldExtension from "./entrypoints/BunnyFieldExtension";
-import BunnyPickerModal from "./entrypoints/BunnyPickerModal";
-import ConfigScreen from "./entrypoints/ConfigScreen";
-import { render } from "./utils/render";
+import "./frame.css";
+import { PICKER_MODAL_ID } from "./types";
+import { renderLazy } from "./utils/render";
 
 const FIELD_EXTENSION_ID = "bunnyNetPicker";
 const MULTIPLE_FIELD_EXTENSION_ID = "bunnyNetMultiPicker";
 
 connect({
 	renderConfigScreen(ctx) {
-		render(<ConfigScreen ctx={ctx} />);
+		renderLazy(import("./entrypoints/ConfigScreen"), ({ default: ConfigScreen }) => (
+			<ConfigScreen ctx={ctx} />
+		));
 	},
 	manualFieldExtensions() {
 		return [
@@ -45,17 +46,23 @@ connect({
 		};
 	},
 	renderFieldExtension(fieldExtensionId, ctx) {
-		if (fieldExtensionId === FIELD_EXTENSION_ID) {
-			render(<BunnyFieldExtension ctx={ctx} selectionMode="single" />);
+		if (
+			fieldExtensionId !== FIELD_EXTENSION_ID &&
+			fieldExtensionId !== MULTIPLE_FIELD_EXTENSION_ID
+		) {
+			return;
 		}
 
-		if (fieldExtensionId === MULTIPLE_FIELD_EXTENSION_ID) {
-			render(<BunnyFieldExtension ctx={ctx} selectionMode="multiple" />);
-		}
+		const selectionMode = fieldExtensionId === FIELD_EXTENSION_ID ? "single" : "multiple";
+		renderLazy(import("./entrypoints/BunnyFieldExtension"), ({ default: BunnyFieldExtension }) => (
+			<BunnyFieldExtension ctx={ctx} selectionMode={selectionMode} />
+		));
 	},
 	renderModal(modalId, ctx) {
-		if (modalId === "bunnyPicker") {
-			render(<BunnyPickerModal ctx={ctx} />);
+		if (modalId === PICKER_MODAL_ID) {
+			renderLazy(import("./entrypoints/BunnyPickerModal"), ({ default: BunnyPickerModal }) => (
+				<BunnyPickerModal ctx={ctx} />
+			));
 		}
 	},
 });

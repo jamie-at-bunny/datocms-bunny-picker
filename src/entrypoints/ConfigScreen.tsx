@@ -1,14 +1,13 @@
 import type { RenderConfigScreenCtx } from "datocms-plugin-sdk";
-import {
-	Button,
-	Canvas,
-	FieldGroup,
-	Form,
-	SelectField,
-	SwitchField,
-	TextField,
-} from "datocms-react-ui";
-import { useState } from "react";
+import Button from "datocms-react-ui/Button";
+import Canvas from "datocms-react-ui/Canvas";
+import FieldWrapper from "datocms-react-ui/FieldWrapper";
+import { Page } from "datocms-react-ui/Page";
+import PasswordInput from "datocms-react-ui/PasswordInput";
+import SelectInput from "datocms-react-ui/SelectInput";
+import StringInput from "datocms-react-ui/StringInput";
+import SwitchInput from "datocms-react-ui/SwitchInput";
+import { type FormEvent, useState } from "react";
 import type { PluginParams } from "../types";
 import {
 	DEFAULT_S3_REGION,
@@ -18,15 +17,22 @@ import {
 	S3_STORAGE_REGION_OPTIONS,
 	STORAGE_REGION_OPTIONS,
 } from "../types";
+import s from "./ConfigScreen.module.css";
 
 type Props = {
 	ctx: RenderConfigScreenCtx;
 };
 
-type ValidParams = PluginParams;
+type Values = Required<PluginParams>;
 
-function getInitialParams(ctx: RenderConfigScreenCtx): ValidParams {
-	const params = ctx.plugin.attributes.parameters as Partial<ValidParams>;
+type Errors = Partial<Record<"storageZoneName" | "storageApiKey" | "cdnHostname", string>>;
+
+const S3_REGION_NAMES = S3_STORAGE_REGION_OPTIONS.map((option) => option.label.split(",")[0]).join(
+	", ",
+);
+
+function savedValues(ctx: RenderConfigScreenCtx): Values {
+	const params = ctx.plugin.attributes.parameters as Partial<PluginParams>;
 	return {
 		storageZoneName: params.storageZoneName || "",
 		storageApiKey: params.storageApiKey || "",
@@ -38,143 +44,160 @@ function getInitialParams(ctx: RenderConfigScreenCtx): ValidParams {
 	};
 }
 
+function validate(values: Values): Errors {
+	const errors: Errors = {};
+	if (!values.storageZoneName.trim()) errors.storageZoneName = "Enter the storage zone name.";
+	if (!values.storageApiKey.trim()) errors.storageApiKey = "Enter the storage API key.";
+	if (!values.cdnHostname.trim()) errors.cdnHostname = "Enter the CDN hostname.";
+	return errors;
+}
+
+function isSame(a: Values, b: Values): boolean {
+	return (Object.keys(a) as (keyof Values)[]).every((key) => a[key] === b[key]);
+}
+
 export default function ConfigScreen({ ctx }: Props) {
-	const [values, setValues] = useState<ValidParams>(getInitialParams(ctx));
-	const [errors, setErrors] = useState<Partial<Record<keyof ValidParams, string>>>({});
+	const [saved, setSaved] = useState(() => savedValues(ctx));
+	const [values, setValues] = useState(saved);
+	const [submitted, setSubmitted] = useState(false);
 	const [saving, setSaving] = useState(false);
-	const [dirty, setDirty] = useState(false);
 
-	const update = <K extends keyof ValidParams>(field: K, value: ValidParams[K]) => {
-		setValues((prev) => ({ ...prev, [field]: value }));
-		setErrors((prev) => ({ ...prev, [field]: undefined }));
-		setDirty(true);
-	};
+	const errors = submitted ? validate(values) : {};
+	const dirty = !isSame(values, saved);
 
-	const validate = (): boolean => {
-		const next: Partial<Record<keyof ValidParams, string>> = {};
-		if (!values.storageZoneName) next.storageZoneName = "Required";
-		if (!values.storageApiKey) next.storageApiKey = "Required";
-		if (!values.cdnHostname) next.cdnHostname = "Required";
-		setErrors(next);
-		return Object.keys(next).length === 0;
-	};
+	const update = <K extends keyof Values>(key: K, value: Values[K]) =>
+		setValues((current) => ({ ...current, [key]: value }));
 
-	const handleSubmit = async () => {
-		if (!validate()) return;
+	const handleSubmit = async (event: FormEvent) => {
+		event.preventDefault();
+		setSubmitted(true);
+		if (Object.keys(validate(values)).length > 0) return;
+		const next: Values = {
+			...values,
+			storageZoneName: values.storageZoneName.trim(),
+			storageApiKey: values.storageApiKey.trim(),
+			cdnHostname: values.cdnHostname.trim(),
+			storageHostSuffix: values.storageHostSuffix.trim(),
+		};
 		setSaving(true);
 		try {
-			await ctx.updatePluginParameters(values);
-			setDirty(false);
-			ctx.notice("Settings saved successfully!");
+			await ctx.updatePluginParameters(next);
+			setSaved(next);
+			setValues(next);
+			setSubmitted(false);
+			ctx.notice("Settings saved.");
 		} catch {
-			ctx.alert("Failed to save settings");
+			ctx.alert("Couldn't save the settings. Try again.");
 		} finally {
 			setSaving(false);
 		}
 	};
 
 	const regionOptions = values.s3Enabled ? S3_STORAGE_REGION_OPTIONS : STORAGE_REGION_OPTIONS;
-	const selectedRegion = getStorageRegionOption(values.storageRegion);
+	const baseUrl = getStorageBaseUrl(
+		values.storageRegion,
+		values.useCustomHostSuffix ? values.storageHostSuffix : undefined,
+		values.s3Enabled,
+	);
 
 	return (
 		<Canvas ctx={ctx}>
-			<Form onSubmit={handleSubmit}>
-				<FieldGroup>
-					<TextField
-						id="storageZoneName"
-						name="storageZoneName"
-						label="Storage Zone Name"
-						hint="The name of your bunny.net storage zone"
-						required
+			<form onSubmit={handleSubmit} noValidate>
+				<FieldWrapper
+					label="Storage zone name"
+					required
+					hint="The name of your bunny.net storage zone."
+					error={errors.storageZoneName}
+				>
+					<StringInput
 						value={values.storageZoneName}
-						error={errors.storageZoneName}
-						onChange={(val) => update("storageZoneName", val)}
+						onChange={(value) => update("storageZoneName", value ?? "")}
 					/>
-					<TextField
-						id="storageApiKey"
-						name="storageApiKey"
-						label="Storage API Key"
-						hint="Found in your storage zone's FTP & API Access settings. Use a zone dedicated to this plugin, and the read-only password if editors don't need to upload."
-						required
+				</FieldWrapper>
+				<FieldWrapper
+					label="Storage API key"
+					required
+					hint="A password from the zone's FTP & API Access settings. Use a zone just for this plugin, and the read-only password if editors don't need to upload."
+					error={errors.storageApiKey}
+				>
+					<PasswordInput
 						value={values.storageApiKey}
-						error={errors.storageApiKey}
-						textInputProps={{ monospaced: true }}
-						onChange={(val) => update("storageApiKey", val)}
+						autoComplete="off"
+						onChange={(value) => update("storageApiKey", value ?? "")}
 					/>
-					<TextField
-						id="cdnHostname"
-						name="cdnHostname"
-						label="CDN Hostname"
-						hint={`Your pull zone hostname, e.g. myzone.b-cdn.net. Files will be served from https://${
-							values.cdnHostname || "your-hostname.b-cdn.net"
-						}/`}
-						placeholder="myzone.b-cdn.net"
-						required
+				</FieldWrapper>
+				<FieldWrapper
+					label="CDN hostname"
+					required
+					hint={`The hostname of your Pull Zone. Files are served from https://${
+						values.cdnHostname.trim() || "myzone.b-cdn.net"
+					}/.`}
+					error={errors.cdnHostname}
+				>
+					<StringInput
 						value={values.cdnHostname}
-						error={errors.cdnHostname}
-						onChange={(val) => update("cdnHostname", val)}
+						placeholder="myzone.b-cdn.net"
+						onChange={(value) => update("cdnHostname", value ?? "")}
 					/>
-					<SelectField
-						id="storageRegion"
-						name="storageRegion"
-						label="Storage Region"
-						hint={`Storage API base URL: ${getStorageBaseUrl(
-							values.storageRegion,
-							values.useCustomHostSuffix ? values.storageHostSuffix : undefined,
-							values.s3Enabled,
-						)}`}
-						value={selectedRegion}
-						selectInputProps={{ options: regionOptions }}
-						onChange={(option) => {
-							if (option && "value" in option) {
-								update("storageRegion", option.value);
-							}
+				</FieldWrapper>
+				<FieldWrapper label="Storage region" hint={`The Storage API is at ${baseUrl}.`}>
+					<SelectInput
+						options={regionOptions}
+						value={values.storageRegion}
+						onChange={(value) => {
+							if (value) update("storageRegion", value);
 						}}
 					/>
-					<SwitchField
-						id="s3Enabled"
-						name="s3Enabled"
-						label="This is an S3 Storage Zone"
-						hint="Tick this if S3-compatible access is enabled for this zone in the bunny.net dashboard. S3 zones are only available in Frankfurt, New York, and Singapore."
-						value={Boolean(values.s3Enabled)}
-						onChange={(val) => {
-							update("s3Enabled", val);
-							if (val && !getStorageRegionOption(values.storageRegion).s3Available) {
+				</FieldWrapper>
+				<FieldWrapper
+					hint={`Turn this on if S3-compatible access is enabled for the zone in the bunny.net dashboard. S3 zones are available in ${S3_REGION_NAMES}.`}
+				>
+					<SwitchInput
+						label="S3 storage zone"
+						value={values.s3Enabled}
+						onChange={(value) => {
+							update("s3Enabled", Boolean(value));
+							if (value && !getStorageRegionOption(values.storageRegion).s3Available) {
 								update("storageRegion", DEFAULT_S3_REGION);
 							}
 						}}
 					/>
-					<SwitchField
-						id="useCustomHostSuffix"
-						name="useCustomHostSuffix"
-						label="Use custom storage host suffix"
-						hint={`Advanced: point this plugin at a non-production deployment (default: ${DEFAULT_STORAGE_HOST_SUFFIX}).`}
-						value={Boolean(values.useCustomHostSuffix)}
-						onChange={(val) => update("useCustomHostSuffix", val)}
-					/>
-					{values.useCustomHostSuffix && (
-						<TextField
-							id="storageHostSuffix"
-							name="storageHostSuffix"
-							label="Storage host suffix"
-							hint="The host suffix is combined with the selected region's prefix to form the API base URL shown above."
-							placeholder={DEFAULT_STORAGE_HOST_SUFFIX}
-							value={values.storageHostSuffix || ""}
-							textInputProps={{ monospaced: true }}
-							onChange={(val) => update("storageHostSuffix", val)}
+				</FieldWrapper>
+				<Page.Section className={s.lastSection}>
+					<Page.SectionTitle>Advanced</Page.SectionTitle>
+					<FieldWrapper
+						hint={`Points the plugin at a non-production deployment of bunny.net instead of ${DEFAULT_STORAGE_HOST_SUFFIX}. Leave it off unless bunny.net support asks you to change it: the storage API key is sent to this host.`}
+					>
+						<SwitchInput
+							label="Use a custom storage host suffix"
+							value={values.useCustomHostSuffix}
+							onChange={(value) => update("useCustomHostSuffix", Boolean(value))}
 						/>
+					</FieldWrapper>
+					{values.useCustomHostSuffix && (
+						<Page.Group title="Custom storage host">
+							<FieldWrapper
+								label="Storage host suffix"
+								hint="Combined with the region's prefix to make the Storage API address shown under Storage region."
+							>
+								<StringInput
+									value={values.storageHostSuffix}
+									placeholder={DEFAULT_STORAGE_HOST_SUFFIX}
+									code
+									onChange={(value) => update("storageHostSuffix", value ?? "")}
+								/>
+							</FieldWrapper>
+						</Page.Group>
 					)}
-				</FieldGroup>
+				</Page.Section>
 				<Button
-					type="submit"
-					fullWidth
-					buttonSize="l"
-					buttonType="primary"
-					disabled={saving || !dirty}
-				>
-					{saving ? "Saving..." : "Save settings"}
-				</Button>
-			</Form>
+					submit
+					tone="primary"
+					label="Save settings"
+					busy={saving}
+					disabled={dirty || saving ? undefined : { reason: "There are no changes to save." }}
+				/>
+			</form>
 		</Canvas>
 	);
 }
